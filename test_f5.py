@@ -88,13 +88,28 @@ def test_f5_required_courses_included_when_valid():
 
 # ==================== 邊界案例 ====================
 
+#def test_f5_min_credit_exactly_met():
+#    total = 3 + 3 + 2 + 10
+#    result = run(min_credit=total, max_credit=20)
+#    assert result["isFeasible"] is True
+#    assert result["unmetReasons"] == []
+
 def test_f5_min_credit_exactly_met():
-    total = 3 + 3 + 2 + 10
-    result = run(min_credit=total, max_credit=20)
+    courses = make_courses()
+    courses["C002"]["timeSlot"] = [(5, "5")]
+
+    result = run(
+        courses=courses,
+        min_credit=18,
+        max_credit=20,
+    )
+
     assert result["isFeasible"] is True
     assert result["unmetReasons"] == []
-
-
+    assert sum(
+        course["credit"]
+        for course in result["candidateCourses"]
+    ) == 18
 def test_f5_required_credit_equals_max_credit():
     result = run(min_credit=0, max_credit=3, required_courses=["C001"])
     assert result["isFeasible"] is True
