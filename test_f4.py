@@ -146,13 +146,32 @@ def test_f4_multiple_students_can_enroll():
 
 # ==================== 邊界案例 ====================
 
+#def test_f4_capacity_exactly_matches_student_count():
+#    classrooms, courses, activities, _ = make_world()
+#    activities, ok, errors = add_activity(
+#        activities, activity_data(studentCount=30, requireList=["projector"]), classrooms, courses)
+#    assert ok is True, errors
+
 def test_f4_capacity_exactly_matches_student_count():
     classrooms, courses, activities, _ = make_world()
+
     activities, ok, errors = add_activity(
-        activities, activity_data(studentCount=30, requireList=["projector"]), classrooms, courses)
+        activities,
+        activity_data(
+            studentCount=30,
+            classroom="R101",
+            timeSlot=[(2, "4")],
+        ),
+        classrooms,
+        courses,
+    )
+
     assert ok is True, errors
-
-
+    assert activities["ACT01"]["classroom"] == "R101"
+    assert (
+        activities["ACT01"]["studentCount"]
+        == classrooms["R101"]["roomCapacity"]
+    
 def test_f4_room_without_time_limit_accepts_any_slot():
     classrooms, courses, activities, _ = make_world()
     activities, ok, errors = add_activity(
@@ -163,13 +182,29 @@ def test_f4_room_without_time_limit_accepts_any_slot():
     assert "R103" in result["suitableClassrooms"]
 
 
+#def test_f4_first_and_last_period_supported():
+#    classrooms, courses, activities, _ = make_world()
+#    activities, ok, _ = add_activity(
+#        activities, activity_data(id="ACT04", timeSlot=[(2, "3"), (2, "4")]), classrooms, courses)
+#    assert ok is True
+#    assert activities["ACT04"]["timeSlot"] == [(2, "3"), (2, "4")]
+    
 def test_f4_first_and_last_period_supported():
     classrooms, courses, activities, _ = make_world()
-    activities, ok, _ = add_activity(
-        activities, activity_data(id="ACT04", timeSlot=[(2, "3"), (2, "4")]), classrooms, courses)
-    assert ok is True
-    assert activities["ACT04"]["timeSlot"] == [(2, "3"), (2, "4")]
+    slots = [(2, "1"), (2, "c")]
 
+    activities, ok, errors = add_activity(
+        activities,F
+        activity_data(
+            id="ACT04",
+            timeSlot=slots,
+        ),
+        classrooms,
+        courses,
+    )
+
+    assert ok is True, errors
+    assert activities["ACT04"]["timeSlot"] == slots
 
 def test_f4_update_student_count_equal_to_participants():
     classrooms, courses, activities, students = make_world()
