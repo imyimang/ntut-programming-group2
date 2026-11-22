@@ -171,6 +171,7 @@ def test_f4_capacity_exactly_matches_student_count():
     assert (
         activities["ACT01"]["studentCount"]
         == classrooms["R101"]["roomCapacity"]
+    )
     
 def test_f4_room_without_time_limit_accepts_any_slot():
     classrooms, courses, activities, _ = make_world()
@@ -194,7 +195,7 @@ def test_f4_first_and_last_period_supported():
     slots = [(2, "1"), (2, "c")]
 
     activities, ok, errors = add_activity(
-        activities,F
+        activities,
         activity_data(
             id="ACT04",
             timeSlot=slots,
