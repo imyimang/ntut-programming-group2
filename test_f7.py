@@ -71,6 +71,18 @@ class TestF7DataAndPersistence(unittest.TestCase):
         with self.assertRaises(ValueError):
             save_f7_preferences("114590038", {"noMorning8am": -1.0}, self.test_file)
 
+    def test_min_credit_zero_fails(self):
+        ok, errors = validate_f7_request({"minCredit": 0, "maxCredit": 10})
+        self.assertFalse(ok)
+
+    def test_max_credit_zero_fails(self):
+        ok, _ = validate_f7_request({"minCredit": 0, "maxCredit": 0})
+        self.assertFalse(ok)
+
+    def test_min_max_credit_one_success(self):
+        ok, _ = validate_f7_request({"minCredit": 1, "maxCredit": 1})
+        self.assertTrue(ok)
+
 
 if __name__ == "__main__":
     unittest.main()
