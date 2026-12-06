@@ -10,7 +10,7 @@ def validate_f7_request(request: dict) -> tuple[bool, list]:
 
     min_credit = request.get("minCredit", 0)
     max_credit = request.get("maxCredit", 0)
-    if type(min_credit) is not int or type(max_credit) is not int or min_credit < 0 or min_credit > max_credit:
+    if type(min_credit) is not int or type(max_credit) is not int or min_credit < 1 or min_credit > max_credit:
         errors.append("Invalid credit range: minCredit must be <= maxCredit")
 
     required = set(request.get("requiredCourses", []))
