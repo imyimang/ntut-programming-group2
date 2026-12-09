@@ -178,6 +178,54 @@ class TestSearch(unittest.TestCase):
         )
 
 
+def enrolled(course_id, count, status="ENROLLED"):
+    """Build `count` F1-style enrollment records for one course."""
+    return [{"student_id": "X" + str(i), "course_id": course_id, "status": status}
+            for i in range(count)]
+
+
+class TestFullCourseExclusion(unittest.TestCase):
+    """F7 必要條件：不得選擇額滿課程 (TDD, Week 10)."""
+
+    def setUp(self):
+        self.courses = build_courses()
+        self.request = base_request()
+        # Without enrollments the best timetable is ["B", "D", "REQ"].
+        self.courses["D"]["maxStudentCount"] = 2
+
+    def test_full_elective_is_not_selected(self):
+        enrollments = enrolled("D", 2)
+        result = exhaustive_search(self.request, self.courses, enrollments)
+        self.assertTrue(result["feasible"])
+        self.assertNotIn("D", result["selectedCourses"])
+
+    def test_backtracking_also_skips_full_elective(self):
+        enrollments = enrolled("D", 2)
+        ex = exhaustive_search(self.request, self.courses, enrollments)
+        bt = backtracking_search(self.request, self.courses, enrollments)
+        self.assertNotIn("D", bt["selectedCourses"])
+        self.assertEqual(ex["selectedCourses"], bt["selectedCourses"])
+        self.assertEqual(ex["score"], bt["score"])
+
+    def test_full_required_course_makes_search_infeasible(self):
+        self.courses["REQ"]["maxStudentCount"] = 1
+        enrollments = enrolled("REQ", 1)
+        result = search_optimal_schedule(self.request, self.courses,
+                                         enrollments=enrollments)
+        self.assertFalse(result["feasible"])
+        self.assertIn("full", result["reason"])
+
+    def test_course_with_one_seat_left_can_be_selected(self):
+        enrollments = enrolled("D", 1)          # boundary: 2 - 1 = 1 seat
+        result = exhaustive_search(self.request, self.courses, enrollments)
+        self.assertEqual(result["selectedCourses"], ["B", "D", "REQ"])
+
+    def test_dropped_enrollments_do_not_take_seats(self):
+        enrollments = enrolled("D", 2, status="DROPPED")
+        result = backtracking_search(self.request, self.courses, enrollments)
+        self.assertIn("D", result["selectedCourses"])
+
+
 class TestPerformanceExperiment(unittest.TestCase):
     def test_reports_timings_and_consistent_results(self):
         small = base_request()
