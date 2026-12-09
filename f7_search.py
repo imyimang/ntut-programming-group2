@@ -146,7 +146,7 @@ def _is_better(candidate, best) -> bool:
     return candidate["selectedCourses"] < best["selectedCourses"]
 
 
-def _prepare(request, courses_db, algorithm):
+def _prepare(request, courses_db, algorithm, enrollments=None):
     valid, errors = validate_f7_request(request)
     if not valid:
         return None, _infeasible("Invalid request: " + "; ".join(errors), algorithm)
@@ -164,6 +164,11 @@ def _prepare(request, courses_db, algorithm):
         info = _course_info(courses_db, course_id)
         if info is None:
             return None, _infeasible("Required course not found: " + course_id, algorithm)
+        if enrollments is not None:
+            taken = sum(1 for e in enrollments
+                        if e.get("course_id") == course_id and e.get("status") == "ENROLLED")
+            if taken >= courses_db[course_id]["maxStudentCount"]:
+                return None, _infeasible("Required course is full: " + course_id, algorithm)
         if info["slots"] & blocked:
             return None, _infeasible(
                 "Required course uses a blocked slot: " + course_id, algorithm)
@@ -181,6 +186,11 @@ def _prepare(request, courses_db, algorithm):
     for course_id in electives:
         info = _course_info(courses_db, course_id)
         if info is not None:
+            if enrollments is not None:
+                taken = sum(1 for e in enrollments
+                            if e.get("course_id") == course_id and e.get("status") == "ENROLLED")
+                if taken >= courses_db[course_id]["maxStudentCount"]:
+                    continue
             elective_infos.append(info)
     elective_infos.sort(key=lambda info: info["id"])
 
@@ -275,29 +285,30 @@ def _search_backtracking(context, courses_db, algorithm) -> dict:
     return best
 
 
-def _run_search(request, courses_db, algorithm, runner) -> dict:
-    context, failure = _prepare(request, courses_db, algorithm)
+def _run_search(request, courses_db, algorithm, runner, enrollments=None) -> dict:
+    context, failure = _prepare(request, courses_db, algorithm, enrollments)
     if failure is not None:
         failure["evaluated"] = 0
         return failure
     return runner(context, courses_db, algorithm)
 
 
-def exhaustive_search(request, courses_db) -> dict:
+def exhaustive_search(request, courses_db, enrollments=None) -> dict:
     """Enumerate every elective subset and return the best feasible timetable."""
-    return _run_search(request, courses_db, "exhaustive", _search_exhaustive)
+    return _run_search(request, courses_db, "exhaustive", _search_exhaustive, enrollments)
 
 
-def backtracking_search(request, courses_db) -> dict:
+def backtracking_search(request, courses_db, enrollments=None) -> dict:
     """Depth-first search with credit and conflict pruning."""
-    return _run_search(request, courses_db, "backtracking", _search_backtracking)
+    return _run_search(request, courses_db, "backtracking", _search_backtracking, enrollments)
 
 
-def search_optimal_schedule(request, courses_db, algorithm="backtracking") -> dict:
+def search_optimal_schedule(request, courses_db, algorithm="backtracking",
+                            enrollments=None) -> dict:
     if algorithm == "exhaustive":
-        return exhaustive_search(request, courses_db)
+        return exhaustive_search(request, courses_db, enrollments)
     if algorithm == "backtracking":
-        return backtracking_search(request, courses_db)
+        return backtracking_search(request, courses_db, enrollments)
     raise ValueError("Unknown algorithm: " + repr(algorithm))
 
 
