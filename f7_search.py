@@ -2,6 +2,7 @@
 from time import perf_counter
 
 from config import DAY_NAMES_EN, DAYS, PERIODS
+from f1_manager import get_remaining_seats
 from f7_data import validate_f7_request
 
 _DAY_LOOKUP = {name.lower(): index + 1 for index, name in enumerate(DAY_NAMES_EN)}
@@ -65,6 +66,18 @@ def _course_info(courses_db, course_id):
         "credit": course.get("credit", 0),
         "slots": _normalize_slots(course.get("timeSlot", [])),
     }
+
+
+def _is_full(courses_db, enrollments, course_id) -> bool:
+    """F7 rule: a course with no remaining seats cannot be chosen.
+
+    Reuses F1's seat count so F1 enrolment and F7 search share one
+    definition of "full". enrollments=None means no enrolment data was
+    given, so nothing is treated as full.
+    """
+    if enrollments is None:
+        return False
+    return get_remaining_seats(courses_db, enrollments, course_id) <= 0
 
 
 def _gap_count(occupied, by_day) -> int:
@@ -164,11 +177,8 @@ def _prepare(request, courses_db, algorithm, enrollments=None):
         info = _course_info(courses_db, course_id)
         if info is None:
             return None, _infeasible("Required course not found: " + course_id, algorithm)
-        if enrollments is not None:
-            taken = sum(1 for e in enrollments
-                        if e.get("course_id") == course_id and e.get("status") == "ENROLLED")
-            if taken >= courses_db[course_id]["maxStudentCount"]:
-                return None, _infeasible("Required course is full: " + course_id, algorithm)
+        if _is_full(courses_db, enrollments, course_id):
+            return None, _infeasible("Required course is full: " + course_id, algorithm)
         if info["slots"] & blocked:
             return None, _infeasible(
                 "Required course uses a blocked slot: " + course_id, algorithm)
@@ -185,12 +195,7 @@ def _prepare(request, courses_db, algorithm, enrollments=None):
     elective_infos = []
     for course_id in electives:
         info = _course_info(courses_db, course_id)
-        if info is not None:
-            if enrollments is not None:
-                taken = sum(1 for e in enrollments
-                            if e.get("course_id") == course_id and e.get("status") == "ENROLLED")
-                if taken >= courses_db[course_id]["maxStudentCount"]:
-                    continue
+        if info is not None and not _is_full(courses_db, enrollments, course_id):
             elective_infos.append(info)
     elective_infos.sort(key=lambda info: info["id"])
 
